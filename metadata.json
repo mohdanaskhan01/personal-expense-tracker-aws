@@ -1,0 +1,6 @@
+{
+  "name": "Personal Expense Tracker",
+  "description": "Single-user personal expense tracker with FastAPI + Amazon DynamoDB backend, vanilla HTML/CSS/JS frontend, month filtering, monthly savings tracking, and category bar charts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Personal Expense Tracker</title>
+    <meta name="description" content="Single-user personal expense tracker powered by FastAPI and Amazon DynamoDB." />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='18' font-weight='700' fill='%23fff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a href="/" class="brand">Personal Expense Tracker</a>
+        <nav class="nav-links" aria-label="Dashboard sections">
+          <a href="#overview">Overview</a>
+          <a href="#months">Months</a>
+          <a href="#categories">Categories</a>
+          <a href="#ledger">Expenses</a>
+        </nav>
+        <button type="button" id="focus-add-btn" class="btn btn-primary topbar-cta">
+          Add Expense
+        </button>
+      </div>
+    </header>
+
+    <main class="container page-content">
+      <div id="global-error" class="alert alert-error" role="alert" hidden>
+        <span id="global-error-text"></span>
+        <button type="button" id="dismiss-error-btn" class="alert-close" aria-label="Dismiss error">
+          Dismiss
+        </button>
+      </div>
+
+      <section id="overview" class="overview-band" aria-labelledby="grand-total-label">
+        <div class="overview-summary">
+          <p id="grand-total-label" class="eyebrow">Total spending</p>
+          <p id="grand-total" class="grand-total tabular">₹0.00</p>
+          <p id="summary-meta" class="summary-meta">Loading expenses...</p>
+        </div>
+
+        <div class="overview-controls">
+          <div class="month-switcher" role="group" aria-label="Filter by month">
+            <button
+              type="button"
+              id="prev-month-btn"
+              class="btn btn-secondary btn-icon"
+              aria-label="Previous month"
+              title="Previous month"
+            >
+              ‹
+            </button>
+            <div class="field month-field">
+              <label for="month-picker">Month</label>
+              <input type="month" id="month-picker" name="month" />
+            </div>
+            <button
+              type="button"
+              id="next-month-btn"
+              class="btn btn-secondary btn-icon"
+              aria-label="Next month"
+              title="Next month"
+            >
+              ›
+            </button>
+            <button type="button" id="all-months-btn" class="btn btn-ghost">All months</button>
+          </div>
+
+          <form id="filter-form" class="filter-bar" aria-label="Filter expenses by date range">
+            <div class="field">
+              <label for="filter-start">Start date</label>
+              <input type="date" id="filter-start" name="start_date" />
+            </div>
+            <div class="field">
+              <label for="filter-end">End date</label>
+              <input type="date" id="filter-end" name="end_date" />
+            </div>
+            <div class="filter-actions">
+              <button type="submit" id="apply-filter-btn" class="btn btn-secondary">Apply</button>
+              <button type="button" id="reset-filter-btn" class="btn btn-ghost">Reset</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="months" class="panel savings-panel" aria-labelledby="months-heading">
+        <div class="panel-header panel-header-split">
+          <div>
+            <h2 id="months-heading" class="panel-title">Monthly savings tracker</h2>
+            <p class="panel-subtitle">
+              Set a monthly income or budget to track spending and savings by month. Saved locally in this browser.
+            </p>
+          </div>
+          <span id="savings-active-month" class="panel-meta month-badge"></span>
+        </div>
+
+        <div class="savings-grid">
+          <form id="budget-form" class="budget-form" novalidate>
+            <div class="field">
+              <label for="monthly-income-input" id="monthly-income-label">Monthly income / budget (₹)</label>
+              <div class="budget-input-row">
+                <input
+                  type="number"
+                  id="monthly-income-input"
+                  name="income"
+                  step="0.01"
+                  min="0"
+                  max="1000000000"
+                  placeholder="e.g. 15000.00"
+                  inputmode="decimal"
+                />
+                <button type="submit" id="save-budget-btn" class="btn btn-primary">Save</button>
+                <button type="button" id="clear-budget-btn" class="btn btn-ghost">Clear</button>
+              </div>
+            </div>
+            <p id="budget-feedback" class="form-feedback" role="status" aria-live="polite" hidden></p>
+          </form>
+
+          <div class="savings-kpis">
+            <div class="kpi-card">
+              <span class="kpi-label">Income / budget</span>
+              <span id="savings-income-value" class="kpi-value tabular">Not set</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Spent</span>
+              <span id="savings-spent-value" class="kpi-value tabular">₹0.00</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Savings</span>
+              <span id="savings-net-value" class="kpi-value tabular">—</span>
+              <span id="savings-rate-meta" class="kpi-meta">Set income to track savings</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="savings-progress-wrap" class="savings-progress-wrap" hidden>
+          <div class="savings-progress-header">
+            <span id="savings-progress-label">Budget usage</span>
+            <span id="savings-progress-pct" class="tabular">0.0%</span>
+          </div>
+          <div class="bar-track bar-track-lg">
+            <div id="savings-progress-fill" class="bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="monthly-table-wrap">
+          <div class="table-scroll">
+            <table class="data-table compact-table" aria-label="Monthly spending and savings summary">
+              <thead>
+                <tr>
+                  <th scope="col">Month</th>
+                  <th scope="col" class="align-right">Entries</th>
+                  <th scope="col">Spending trend</th>
+                  <th scope="col" class="align-right">Spent</th>
+                  <th scope="col" class="align-right">Income / Budget</th>
+                  <th scope="col" class="align-right">Savings</th>
+                  <th scope="col" class="align-right">Saved %</th>
+                </tr>
+              </thead>
+              <tbody id="monthly-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace-grid">
+        <article class="panel" aria-labelledby="add-expense-heading">
+          <div class="panel-header">
+            <h1 id="add-expense-heading" class="panel-title">Add expense</h1>
+            <p class="panel-subtitle">Record a new entry directly to DynamoDB.</p>
+          </div>
+
+          <form id="expense-form" class="expense-form" novalidate>
+            <div class="field">
+              <label for="expense-amount">Amount (₹)</label>
+              <input
+                type="number"
+                id="expense-amount"
+                name="amount"
+                step="0.01"
+                min="0.01"
+                max="1000000000"
+                placeholder="0.00"
+                inputmode="decimal"
+                required
+              />
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="expense-date">Date</label>
+                <input type="date" id="expense-date" name="date" required />
+              </div>
+
+              <div class="field">
+                <label for="expense-category">Category</label>
+                <select id="expense-category" name="category" required>
+                  <option value="Food">Food</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Utilities">Utilities</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Education">Education</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="expense-note">Note (optional)</label>
+              <input
+                type="text"
+                id="expense-note"
+                name="note"
+                maxlength="240"
+                placeholder="e.g. Campus lunch or bus fare"
+              />
+            </div>
+
+            <button type="submit" id="submit-expense-btn" class="btn btn-primary btn-full">
+              Save expense
+            </button>
+
+            <p id="form-feedback" class="form-feedback" role="status" aria-live="polite" hidden></p>
+          </form>
+        </article>
+
+        <article id="categories" class="panel" aria-labelledby="categories-heading">
+          <div class="panel-header panel-header-split">
+            <div>
+              <h2 id="categories-heading" class="panel-title">Category-wise totals</h2>
+              <p class="panel-subtitle">Distribution across the active date range.</p>
+            </div>
+            <span id="top-category-meta" class="panel-meta"></span>
+          </div>
+
+          <div id="category-bars" class="category-bars" aria-label="Category spending bar chart"></div>
+
+          <div class="category-table-wrap">
+            <table class="data-table compact-table" aria-label="Category totals table">
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col" class="align-right">Share</th>
+                  <th scope="col" class="align-right">Total</th>
+                </tr>
+              </thead>
+              <tbody id="category-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="ledger" class="panel ledger-panel" aria-labelledby="ledger-heading">
+        <div class="panel-header panel-header-split">
+          <div>
+            <h2 id="ledger-heading" class="panel-title">Expense list</h2>
+            <p class="panel-subtitle">Sorted by newest date first.</p>
+          </div>
+          <span id="ledger-count-meta" class="panel-meta tabular">0 entries</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table" aria-label="Recorded expenses">
+            <thead>
+              <tr>
+                <th scope="col" class="col-date">Date</th>
+                <th scope="col" class="col-category">Category</th>
+                <th scope="col">Note</th>
+                <th scope="col" class="col-amount align-right">Amount</th>
+                <th scope="col" class="col-action align-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="expense-table-body"></tbody>
+          </table>
+        </div>
+
+        <div id="empty-state" class="empty-state" hidden>
+          <p id="empty-state-title" class="empty-title">No expenses found</p>
+          <p id="empty-state-desc" class="empty-desc">
+            Add your first expense using the form above to see totals and charts here.
+          </p>
+          <button type="button" id="empty-action-btn" class="btn btn-secondary">
+            Add first expense
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>Personal Expense Tracker</span>
+        <span>Amazon DynamoDB · Single-user ledger</span>
+      </div>
+    </footer>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>

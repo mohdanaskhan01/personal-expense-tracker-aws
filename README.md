@@ -15,6 +15,15 @@ A simple personal expense and monthly savings tracker built with **FastAPI**, **
 - **Database:** Amazon DynamoDB (`PersonalExpenses`)
 - **Frontend:** HTML, CSS, JavaScript
 
+## Architecture
+
+![Personal Expense Tracker — AWS Architecture Flow](docs/architecture.jpg)
+
+1. **User Browser (`HTML5 · CSS3 · JS`):** Captures expense entries and date/month filters, sending HTTP requests (`GET`, `POST`, `DELETE`) to the backend.
+2. **FastAPI Backend (`Python · Pydantic · Boto3`):** Validates inputs, converts amounts to `Decimal`, and computes category totals.
+3. **AWS IAM:** Verifies credentials through Boto3's default credential chain and authorizes DynamoDB read/write permissions (no hardcoded keys).
+4. **Amazon DynamoDB (`PersonalExpenses`):** Persists expense items keyed by `expense_id` with `amount`, `date`, `category`, and optional `note`.
+
 ## Screenshots
 
 ### Dashboard & Monthly Savings Tracker
